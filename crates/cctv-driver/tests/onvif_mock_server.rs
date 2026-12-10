@@ -75,6 +75,8 @@ fn routes() -> Vec<Route> {
     vec![
         Route::soap("/onvif/device_service", "GetDeviceInformation", DEVICE_INFO),
         Route::soap("/onvif/device_service", "GetSystemDateAndTime", SYSTEM_TIME),
+        Route::soap("/onvif/broken_time", "GetSystemDateAndTime", FAULT),
+        Route::soap("/onvif/broken_time", "GetDeviceInformation", DEVICE_INFO),
         Route::soap("/onvif/device_service", "GetCapabilities", CAPABILITIES),
         Route::soap("/onvif/broken", "GetDeviceInformation", FAULT),
         Route::soap("/onvif/media", "GetProfiles", PROFILES),
@@ -192,6 +194,31 @@ async fn system_date_time_is_preauth_and_feeds_the_security_header() {
     assert!(
         !info_req.body.contains("hunter2"),
         "the plain password must never be sent"
+    );
+}
+
+#[tokio::test]
+async fn clock_discovery_failure_falls_back_to_local_time() {
+    let server = FixtureServer::start(routes()).await.expect("a server");
+    let session = session_at(&server, "/onvif/broken_time");
+
+    assert!(
+        session.system_date_time().await.is_err(),
+        "the failing time query must surface an error"
+    );
+
+    // The session must still authenticate with the local clock, not fail open/closed silently.
+    let info = session.device_information().await.expect("fallback identity");
+    assert_eq!(info.manufacturer, "ACME");
+
+    let requests = server.requests();
+    let info_req = requests
+        .iter()
+        .find(|r| r.body.contains("GetDeviceInformation"))
+        .expect("a device-information request");
+    assert!(
+        info_req.body.contains("wsse:Security"),
+        "fallback must still send an authenticated request"
     );
 }
 
