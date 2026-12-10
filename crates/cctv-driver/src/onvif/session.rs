@@ -149,7 +149,7 @@ impl OnvifSession {
     /// header; it is the clock source for [`Credentials`] skew repair.
     pub async fn system_date_time(&self) -> Result<SystemDateAndTime, OnvifError> {
         let reply = self
-            .post(&self.device_url, build_get_system_date_time(), None)
+            .post(&self.device_url, &build_get_system_date_time(), None)
             .await?;
         parse_system_date_time(&reply)
     }

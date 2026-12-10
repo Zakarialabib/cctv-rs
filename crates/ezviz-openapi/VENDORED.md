@@ -7,13 +7,7 @@
   workspace root was removed.
 - The `pc-sdk` feature is preserved (`libloading`, optional).
 
-## Build caveat
-The vendored crate's dev-dependency `wiremock 0.6` is not present in the offline cargo cache, and
-the workspace also needs `iroh`/`insta`/`cc` (aws-lc-rs) for other members. A full
-`cargo check -p cctv-driver --features ezviz` therefore cannot complete offline here. The library
-itself was checked with:
-`cargo check -p ezviz-openapi --offline --no-default-features` (passes; TLS features intentionally
-disabled for that check).
-
-`Cargo.lock` was not regenerated offline; the path dependency and cached `smallvec` resolution will
-be updated by the next online/CI build. Do not `--locked` until that update is committed.
+## Verification (online, after vendoring)
+`cargo check -p cctv-driver --features ezviz` passes. `cargo test -p cctv-driver --features ezviz`
+passes: 86 lib tests + 8 ezviz integration + 7 ONVIF integration (101 total), including the 8
+`onvif::soap` clock/digest tests. `Cargo.lock` was regenerated online and includes the path dependency.

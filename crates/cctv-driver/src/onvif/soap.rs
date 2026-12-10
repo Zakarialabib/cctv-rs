@@ -11,6 +11,8 @@ use base64::Engine as _;
 use cctv_transport::xml;
 use sha1::{Digest as _, Sha1};
 
+use super::error::OnvifError;
+
 /// SOAP 1.2 envelope namespace.
 pub const SOAP_ENV_NS: &str = "http://www.w3.org/2003/05/soap-envelope";
 /// ONVIF schema namespace (`tt:`).
