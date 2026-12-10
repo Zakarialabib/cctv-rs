@@ -8,6 +8,7 @@
 //! draws a fresh nonce and the current time.
 
 use base64::Engine as _;
+use cctv_transport::xml;
 use sha1::{Digest as _, Sha1};
 
 /// SOAP 1.2 envelope namespace.
@@ -42,18 +43,18 @@ pub struct Credentials {
 }
 
 impl Credentials {
+    /// A `<wsse:Security>` header with a fresh nonce and a fixed `created`.
+    pub fn header_with(&self, nonce: &[u8], created: &str) -> String {
+        security_header(&self.username, &self.password, nonce, created)
+    }
+
     /// A `<wsse:Security>` header with a fresh nonce and the current UTC time.
     pub fn header(&self) -> String {
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        security_header(
-            &self.username,
-            &self.password,
-            &fresh_nonce(),
-            &iso8601_utc(secs),
-        )
+        self.header_with(&fresh_nonce(), &iso8601_utc(secs))
     }
 }
 
@@ -117,11 +118,53 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+/// Device date/time returned by `GetSystemDateAndTime`.
+///
+/// ONVIF allows `UTCDateTime` (preferred) or `LocalDateTime` plus `TimeZone`;
+/// at least one date/time is required.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemDateAndTime {
+    pub utc: Option<String>,
+    pub local: Option<String>,
+    pub time_zone: Option<String>,
+}
+
+impl SystemDateAndTime {
+    /// The date/time usable for `wsu:Created`, preferring UTC.
+    pub fn utc_datetime(&self) -> Option<&str> {
+        self.utc.as_deref().or(self.local.as_deref())
+    }
+}
+
+/// `tds:GetSystemDateAndTime` request body (PRE_AUTH; no credentials needed).
+pub fn build_get_system_date_time() -> String {
+    "<tds:GetSystemDateAndTime/>".to_string()
+}
+
+/// Parse a `GetSystemDateAndTimeResponse`'s `SystemDateAndTime` element.
+pub fn parse_system_date_time(body: &str) -> Result<SystemDateAndTime, OnvifError> {
+    let scope = xml::element_body(body, "SystemDateAndTime")
+        .ok_or_else(|| OnvifError::Parse("no SystemDateAndTime in reply".into()))?;
+    let utc = xml::element_text(scope, "UTCDateTime");
+    let local = xml::element_text(scope, "LocalDateTime");
+    let time_zone = xml::element_text(scope, "TimeZone");
+    if utc.is_none() && local.is_none() {
+        return Err(OnvifError::Parse(
+            "SystemDateAndTime has neither UTCDateTime nor LocalDateTime".into(),
+        ));
+    }
+    Ok(SystemDateAndTime {
+        utc,
+        local,
+        time_zone,
+    })
+}
+
 /// 16 nonce bytes from the process-random `RandomState` keys and the clock.
 ///
 /// The WS-Security nonce exists to defeat replay, so it must not repeat; it
 /// does not need to be a cryptographic secret.
-fn fresh_nonce() -> [u8; 16] {
+pub fn fresh_nonce() -> [u8; 16] {
     use std::hash::{BuildHasher, Hasher};
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -184,5 +227,49 @@ mod tests {
         }
         assert!(e.contains("<s:Header><h/></s:Header><s:Body><tds:GetDeviceInformation/></s:Body>"));
         assert!(!envelope(None, "<x/>").contains("Header"));
+    }
+
+    #[test]
+    fn system_date_time_prefers_utc_and_parses_local_fallback() {
+        let body = r#"<GetSystemDateAndTimeResponse><SystemDateAndTime>
+            <UTCOffset>+00:00</UTCOffset><TimeZone>GMT0</TimeZone>
+            <UTCDateTime>2026-12-09T12:34:56Z</UTCDateTime>
+            <LocalDateTime>2026-12-09T13:34:56+01:00</LocalDateTime>
+        </SystemDateAndTime></GetSystemDateAndTimeResponse>"#;
+        let dt = parse_system_date_time(body).unwrap();
+        assert_eq!(dt.utc.as_deref(), Some("2026-12-09T12:34:56Z"));
+        assert_eq!(dt.local.as_deref(), Some("2026-12-09T13:34:56+01:00"));
+        assert_eq!(dt.time_zone.as_deref(), Some("GMT0"));
+        assert_eq!(dt.utc_datetime(), Some("2026-12-09T12:34:56Z"));
+
+        let local_only = r#"<GetSystemDateAndTimeResponse><SystemDateAndTime>
+            <LocalDateTime>2026-12-09T13:34:56+01:00</LocalDateTime>
+        </SystemDateAndTime></GetSystemDateAndTimeResponse>"#;
+        let dt = parse_system_date_time(local_only).unwrap();
+        assert_eq!(dt.utc, None);
+        assert_eq!(dt.utc_datetime(), Some("2026-12-09T13:34:56+01:00"));
+    }
+
+    #[test]
+    fn system_date_time_rejects_missing_clock() {
+        let body = r#"<GetSystemDateAndTimeResponse><SystemDateAndTime>
+            <UTCOffset>+00:00</UTCOffset></SystemDateAndTime></GetSystemDateAndTimeResponse>"#;
+        assert!(parse_system_date_time(body).is_err());
+    }
+
+    #[test]
+    fn header_with_uses_the_device_created_time() {
+        let dt = SystemDateAndTime {
+            utc: Some("2026-12-09T12:00:00Z".into()),
+            local: None,
+            time_zone: None,
+        };
+        let h = Credentials {
+            username: "u".into(),
+            password: "pw".into(),
+        }
+        .header_with(&fresh_nonce(), dt.utc_datetime().unwrap());
+        assert!(h.contains("<wsu:Created>2026-12-09T12:00:00Z</wsu:Created>"));
+        assert!(!h.contains(">pw<"));
     }
 }

@@ -29,7 +29,10 @@ use super::ptz::{
     build_absolute_move, build_continuous_move, build_get_presets, build_goto_preset,
     build_remove_preset, build_set_preset, build_stop, parse_presets, parse_set_preset,
 };
-use super::soap::{envelope, Credentials};
+use super::soap::{
+    build_get_system_date_time, envelope, fresh_nonce, parse_system_date_time, Credentials,
+    SystemDateAndTime,
+};
 
 /// The `Content-Type` ONVIF services expect.
 const SOAP_CONTENT_TYPE: &str = "application/soap+xml";
@@ -44,6 +47,7 @@ pub struct OnvifSession {
     credentials: Credentials,
     device_url: String,
     services: Mutex<Option<Services>>,
+    device_time: Mutex<Option<SystemDateAndTime>>,
 }
 
 impl OnvifSession {
@@ -70,6 +74,7 @@ impl OnvifSession {
             credentials,
             device_url: device_url.into(),
             services: Mutex::new(None),
+            device_time: Mutex::new(None),
         })
     }
 
@@ -83,8 +88,13 @@ impl OnvifSession {
     /// A SOAP fault becomes [`OnvifError::Fault`] with its reason, and a
     /// non-success status with no fault becomes [`OnvifError::Status`] — a caller
     /// never has to look at a status code or a fault document itself.
-    async fn call(&self, url: &str, body: &str) -> Result<String, OnvifError> {
-        let request = envelope(Some(&self.credentials.header()), body);
+    async fn post(
+        &self,
+        url: &str,
+        body: &str,
+        header: Option<&str>,
+    ) -> Result<String, OnvifError> {
+        let request = envelope(header, body);
         let response = self
             .http
             .request(
@@ -102,6 +112,46 @@ impl OnvifSession {
             return Err(OnvifError::Status(response.status));
         }
         Ok(text)
+    }
+
+    async fn call(&self, url: &str, body: &str) -> Result<String, OnvifError> {
+        let header = self.auth_header().await?;
+        self.post(url, body, Some(&header)).await
+    }
+
+    /// Build a WS-Security header using the cached device clock, fetching it
+    /// (PRE_AUTH) on first use.  Falls back to the local clock when the device
+    /// cannot report time; the caller never fails a request solely because of
+    /// clock discovery.
+    async fn auth_header(&self) -> Result<String, OnvifError> {
+        let cached = self.device_time.lock().ok().and_then(|g| g.clone());
+        let dt = match cached {
+            Some(d) => d,
+            None => match self.system_date_time().await {
+                Ok(d) => {
+                    if let Ok(mut g) = self.device_time.lock() {
+                        *g = Some(d.clone());
+                    }
+                    d
+                }
+                Err(_) => return Ok(self.credentials.header()),
+            },
+        };
+        match dt.utc_datetime() {
+            Some(created) => Ok(self.credentials.header_with(&fresh_nonce(), created)),
+            None => Ok(self.credentials.header()),
+        }
+    }
+
+    /// `GetSystemDateAndTime` (PRE_AUTH) and parse the device date/time.
+    ///
+    /// This is unauthenticated by ONVIF spec, so it must not carry a WS-Security
+    /// header; it is the clock source for [`Credentials`] skew repair.
+    pub async fn system_date_time(&self) -> Result<SystemDateAndTime, OnvifError> {
+        let reply = self
+            .post(&self.device_url, build_get_system_date_time(), None)
+            .await?;
+        parse_system_date_time(&reply)
     }
 
     /// `GetDeviceInformation` against the device service.
