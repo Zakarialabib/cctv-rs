@@ -37,7 +37,7 @@ tokio = { workspace = true, optional = true, features = ["sync", "time", "net", 
 # Optional dependencies behind features
 base64 = { workspace = true, optional = true }
 sha1 = { workspace = true, optional = true }
-ezviz-openapi = { workspace = true, optional = true }
+ezviz-openapi = { path = "../ezviz-openapi", optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
