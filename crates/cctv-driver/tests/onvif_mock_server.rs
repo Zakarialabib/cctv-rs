@@ -62,6 +62,8 @@ const PRESETS: &str = r#"<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/20
 const SET_PRESET: &str = r#"<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003/05/soap-envelope"><SOAP-ENV:Body>
 <tptz:SetPresetResponse><tptz:PresetToken>preset-3</tptz:PresetToken></tptz:SetPresetResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>"#;
 
+const SYSTEM_TIME: &str = r#"<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003/05/soap-envelope" xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema"><SOAP-ENV:Body><tds:GetSystemDateAndTimeResponse><tds:SystemDateAndTime><tt:UTCDateTime>2026-12-09T12:00:00Z</tt:UTCDateTime></tds:SystemDateAndTime></tds:GetSystemDateAndTimeResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>"#;
+
 const ACK: &str = r#"<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003/05/soap-envelope"><SOAP-ENV:Body/></SOAP-ENV:Envelope>"#;
 
 const FAULT: &str = r#"<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003/05/soap-envelope"><SOAP-ENV:Body>
@@ -72,6 +74,7 @@ const FAULT: &str = r#"<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003
 fn routes() -> Vec<Route> {
     vec![
         Route::soap("/onvif/device_service", "GetDeviceInformation", DEVICE_INFO),
+        Route::soap("/onvif/device_service", "GetSystemDateAndTime", SYSTEM_TIME),
         Route::soap("/onvif/device_service", "GetCapabilities", CAPABILITIES),
         Route::soap("/onvif/broken", "GetDeviceInformation", FAULT),
         Route::soap("/onvif/media", "GetProfiles", PROFILES),
@@ -151,6 +154,45 @@ async fn the_session_reads_identity_and_capabilities() {
         .filter(|r| r.body.contains("GetCapabilities"))
         .count();
     assert_eq!((before, after), (1, 1), "the service table is cached");
+}
+
+#[tokio::test]
+async fn system_date_time_is_preauth_and_feeds_the_security_header() {
+    let server = FixtureServer::start(routes()).await.expect("a server");
+    let session = session_at(&server, "/onvif/device_service");
+
+    let dt = session.system_date_time().await.expect("device time");
+    assert_eq!(dt.utc.as_deref(), Some("2026-12-09T12:00:00Z"));
+
+    let requests = server.requests();
+    let time_req = requests
+        .iter()
+        .find(|r| r.body.contains("GetSystemDateAndTime"))
+        .expect("a time request");
+    assert!(
+        !time_req.body.contains("wsse:Security"),
+        "GetSystemDateAndTime is PRE_AUTH and must not carry WS-Security"
+    );
+
+    // The first authenticated call must reuse the device clock, not the host clock.
+    let info = session.device_information().await.expect("identity");
+    assert_eq!(info.manufacturer, "ACME");
+    let requests = server.requests();
+    let info_req = requests
+        .iter()
+        .find(|r| r.body.contains("GetDeviceInformation"))
+        .expect("a device-information request");
+    assert!(
+        info_req
+            .body
+            .contains("<wsu:Created>2026-12-09T12:00:00Z</wsu:Created>"),
+        "expected the device clock in the token, body: {}",
+        info_req.body
+    );
+    assert!(
+        !info_req.body.contains("hunter2"),
+        "the plain password must never be sent"
+    );
 }
 
 #[tokio::test]

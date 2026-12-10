@@ -9,5 +9,5 @@
 
 ## Verification (online, after vendoring)
 `cargo check -p cctv-driver --features ezviz` passes. `cargo test -p cctv-driver --features ezviz`
-passes: 86 lib tests + 8 ezviz integration + 7 ONVIF integration (101 total), including the 8
-`onvif::soap` clock/digest tests. `Cargo.lock` was regenerated online and includes the path dependency.
+passes: 86 lib tests + 8 ezviz integration + 8 ONVIF integration (102 total), including the 8
+`onvif::soap` clock/digest tests and the PRE_AUTH/device-clock session test. `Cargo.lock` was regenerated online and includes the path dependency.
