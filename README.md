@@ -1,15 +1,21 @@
+<div align="center">
+
 # cctv-rs
+
+**A pure-Rust CCTV backend engine.**
 
 [![Crates.io](https://img.shields.io/crates/v/cctv-rs.svg)](https://crates.io/crates/cctv-rs)
 [![docs.rs](https://img.shields.io/docsrs/cctv-rs/badge.svg)](https://docs.rs/cctv-rs)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/Zakarialabib/cctv-rs/ci.yml?branch=main)](https://github.com/Zakarialabib/cctv-rs/actions)
 
-Modular, zero-panic, pure-Rust CCTV backend engine. Discover, stream, control, and
-reconcile IP camera fleets across ONVIF, Ezviz, RTSP, and local video sources
-behind a single typed facade.
+![cctv-rs crate map: facade and driver registry over protocol crates to IP cameras](architecture.svg)
 
-No C bindings, no vendor SDK bloat, no UI, no database dependencies, and
+</div>
+
+Discover, stream, control, and reconcile IP camera fleets across ONVIF, Ezviz,
+RTSP and local video sources behind a single typed facade. No C bindings, no
+vendor SDK bloat, no UI, no database dependencies, and
 `#![forbid(unsafe_code)]` everywhere.
 
 ---
