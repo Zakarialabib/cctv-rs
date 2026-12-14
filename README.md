@@ -28,6 +28,12 @@ Brand note: crate names are kept as published; no trademark clearance was perfor
 
 Built and maintained by [Zakaria Labib](https://github.com/Zakarialabib). This public crate is consumed by the builder's private desktop and companion applications, alongside [tv-rs](https://github.com/Zakarialabib/tv-rs), [cctv-rs](https://github.com/Zakarialabib/cctv-rs) and [mediamaster-rs](https://github.com/Zakarialabib/mediamaster-rs).
 
+## Public presence
+
+Built by [Zakaria Labib](https://github.com/Zakarialabib); published crates live at [crates.io/users/Zakarialabib](https://crates.io/users/Zakarialabib). Public crate test bench: [crateslab](https://github.com/Zakarialabib/crateslab).
+
+crates.io currently publishes **0.3.0** (latest GitHub release `v0.3.0`); the workspace is `0.4.0` and unreleased.
+
 ## Workspace Crates
 
 Eleven published crates in publish order, plus the unpublished `xtask` task runner
