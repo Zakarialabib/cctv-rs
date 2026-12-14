@@ -1,7 +1,5 @@
 <div align="center">
 
-![Built by Zakaria Labib](brand.svg)
-
 # cctv-rs
 
 **A pure-Rust CCTV backend engine.**
@@ -22,16 +20,11 @@ vendor SDK bloat, no UI, no database dependencies, and
 
 ---
 
-![cctv-rs at a glance: workspace members, no unsafe, zero panics and Apache-2.0](at-a-glance.svg)
-
-![Builder card for Zakaria Labib](creator.svg)
-
-![Selected work by the builder, with private and public labels](work.svg)
-
 ![How this code is built](principles.svg)
-## Ecosystem
 
-![Creator and public crate ecosystem](ecosystem.svg)
+Brand note: crate names are kept as published; no trademark clearance was performed. `MediaMaster` is a crowded GitHub name, so treat the name as a personal project label rather than a cleared mark.
+
+## Ecosystem
 
 Built and maintained by [Zakaria Labib](https://github.com/Zakarialabib). This public crate is consumed by the builder's private desktop and companion applications, alongside [tv-rs](https://github.com/Zakarialabib/tv-rs), [cctv-rs](https://github.com/Zakarialabib/cctv-rs) and [mediamaster-rs](https://github.com/Zakarialabib/mediamaster-rs).
 
