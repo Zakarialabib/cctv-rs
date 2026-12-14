@@ -30,7 +30,7 @@ Built and maintained by [Zakaria Labib](https://github.com/Zakarialabib). This p
 
 ## Public presence
 
-Built by [Zakaria Labib](https://github.com/Zakarialabib); published crates live at [crates.io/users/Zakarialabib](https://crates.io/users/Zakarialabib). Public crate test bench: [crateslab](https://github.com/Zakarialabib/crateslab).
+Built by [Zakaria Labib](https://github.com/Zakarialabib); published crates live at [crates.io/users/Zakarialabib](https://crates.io/users/Zakarialabib).
 
 crates.io currently publishes **0.3.0** (latest GitHub release `v0.3.0`); the workspace is `0.4.0` and unreleased.
 
